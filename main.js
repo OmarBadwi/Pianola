@@ -1,3 +1,4 @@
+// Pianola. Copyright (C) 2027 OmarBadwi. SPDX-License-Identifier: GPL-3.0-or-later
 import { Midi } from '@tonejs/midi';
 import { coverHue, findCover, shrinkPhoto } from './covers.js';
 import { playKey, setPedal, stopAllKeys, stopKey } from './laptop-sound.js';
