@@ -1,0 +1,20 @@
+{
+  "name": "piano-learning",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "vite": "^8.4.6"
+  },
+  "dependencies": {
+    "@fontsource/cormorant-garamond": "^6.0.3",
+    "@fontsource/inter": "^6.0.3",
+    "@tonejs/midi": "^2.0.28",
+    "tone": "^15.1.22"
+  }
+}

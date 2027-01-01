@@ -1,0 +1,172 @@
+@import '@fontsource/cormorant-garamond/latin-500.css';
+@import '@fontsource/cormorant-garamond/latin-600.css';
+@import '@fontsource/inter/latin-400.css';
+@import '@fontsource/inter/latin-500.css';
+@import '@fontsource/inter/latin-600.css';
+
+:root {
+  color-scheme: dark;
+  --background: #0a0908;
+  --surface: #121012;
+  --selected: #211a10;
+  --line: #2a2723;
+  --text: #f3eee4;
+  --muted: #aaa294;
+  /* Also in view.js, which draws the notes: gold is the right hand, blue the left. */
+  --gold: #e6c883;
+  --blue: #6ea8ff;
+  --serif: 'Cormorant Garamond', Georgia, serif;
+}
+
+* { box-sizing: border-box; }
+[hidden],
+[data-page='home'] [data-only='player'],
+[data-page='player'] [data-only='home'] { display: none !important; }
+/* Off screen, but still reachable by keyboard and screen readers. */
+.hidden { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; opacity: 0; overflow: hidden; }
+
+body { display: grid; grid-template: auto 1fr / 17.5rem 1fr; height: 100vh; margin: 0; background: var(--background); color: var(--text); font: 500 0.95rem Inter, system-ui, sans-serif; accent-color: var(--gold); }
+p, h1, h2, ul, fieldset { margin: 0; padding: 0; border: 0; }
+ul { list-style: none; }
+a { color: inherit; }
+button, input { font: inherit; color: inherit; }
+button, label:has(input) { cursor: pointer; }
+:focus-visible, label:has(.hidden:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; }
+.muted { color: var(--muted); font-weight: 400; font-size: 0.875rem; }
+
+.icon { flex: none; width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+
+header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; padding: 0.9rem 1.25rem; border-bottom: 1px solid var(--line); }
+.eyebrow { color: var(--gold); font-size: 0.75rem; letter-spacing: 0.2em; text-transform: uppercase; }
+.eyebrow a { display: inline-flex; align-items: center; gap: 0.4rem; text-decoration: none; }
+.eyebrow .icon { width: 1rem; height: 1rem; }
+.eyebrow a:hover { text-decoration: underline; }
+h1 { font: 500 2.4rem/1.15 var(--serif); overflow-wrap: anywhere; }
+[data-page='player'] h1 { font-size: 1.9rem; }
+h2 { margin-bottom: 1rem; font: 600 1.6rem/1.2 var(--serif); }
+
+#hands { display: flex; padding: 0.25rem; border: 1px solid var(--line); border-radius: 99rem; }
+#hands label { position: relative; display: flex; align-items: center; gap: 0.5rem; min-height: 2.25rem; padding: 0 0.9rem; border-radius: 99rem; color: var(--muted); white-space: nowrap; }
+#hands label:hover { color: var(--text); }
+#hands label:has(:checked) { background: var(--line); color: var(--text); }
+.dot { width: 0.65rem; height: 0.65rem; border-radius: 50%; background: var(--gold); }
+.dot.left { background: var(--blue); }
+
+.tools { display: flex; gap: 0.6rem; }
+.pill { position: relative; display: block; padding: 0.75rem 1.4rem; border: 1px solid var(--line); border-radius: 99rem; background: none; text-align: center; white-space: nowrap; }
+.pill:disabled { opacity: 0.5; cursor: wait; }
+.pill.gold { background: var(--gold); border-color: var(--gold); color: var(--background); font-weight: 600; }
+
+[data-page='player'][data-sidebar='closed'] { grid-template-columns: 1fr; }
+[data-page='player'][data-sidebar='closed'] aside { display: none; }
+.heading { flex: 1 1 16rem; display: flex; align-items: center; gap: 1rem; min-width: 0; }
+
+.icon-button { position: relative; flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 1px solid var(--line); border-radius: 0.75rem; background: none; color: var(--muted); }
+.icon-button:hover { background: var(--surface); color: var(--text); }
+.icon-button:has(:checked), #sidebar-toggle[aria-expanded='true'] { color: var(--gold); }
+.icon-button:has(:checked) { background: var(--selected); border-color: var(--gold); }
+/* Off: a slash, with a gap cut beside it so it stands out from the icon. */
+.icon-button:has([type='checkbox']:not(:checked))::before { content: ''; position: absolute; width: 1.75px; height: 1.7rem; background: currentColor; box-shadow: 1.75px 0 var(--background); transform: rotate(-45deg); }
+.tip { position: absolute; top: calc(100% + 0.5rem); right: 0; z-index: 5; padding: 0.4rem 0.7rem; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--surface); color: var(--text); font-size: 0.8rem; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.12s; }
+.heading .tip { right: auto; left: 0; }
+.icon-button:hover .tip, .icon-button:focus-visible .tip, .icon-button:has(:focus-visible) .tip { opacity: 1; }
+.icon-button:has([type='checkbox']) .tip::after { content: ' · Off' / ''; }
+.icon-button:has([type='checkbox']:checked) .tip::after { content: ' · On' / ''; }
+
+aside { padding: 0.5rem 1.25rem; border-right: 1px solid var(--line); overflow-y: auto; }
+aside details { padding: 0.5rem 0; }
+aside details[open] { padding-bottom: 1.25rem; }
+[data-page='player'] aside details + details { border-top: 1px solid var(--line); }
+summary { display: flex; align-items: center; justify-content: space-between; min-height: 2.75rem; cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary h2 { display: flex; align-items: center; gap: 0.6rem; margin: 0; font-size: 1.35rem; }
+summary::after { content: ''; width: 0.45rem; height: 0.45rem; margin: 0 0.25rem; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
+[open] > summary::after { transform: rotate(45deg); }
+summary:hover::after { border-color: var(--text); }
+.switch { position: relative; display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; }
+aside .icon, .switch .icon { color: var(--muted); }
+.switch:has(:checked) .icon, .add-section .icon { color: var(--gold); }
+.switch::after { content: ''; flex: none; margin-left: auto; width: 2.5rem; height: 1.5rem; border: 1px solid var(--muted); border-radius: 99rem; background: radial-gradient(circle at 0.7rem 50%, var(--muted) 0.45rem, transparent 0.5rem); }
+.switch:has(:checked)::after { border-color: var(--gold); background: radial-gradient(circle at calc(100% - 0.7rem) 50%, var(--background) 0.45rem, transparent 0.5rem) var(--gold); }
+.slider { display: block; margin: 0.5rem 0; }
+.slider span { display: flex; align-items: center; gap: 0.6rem; }
+.slider output { margin-left: auto; color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.slider input { display: block; width: 100%; margin: 0.6rem 0 0; }
+select { display: block; width: 100%; margin-top: 0.6rem; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 0.9rem; background: var(--surface); color: var(--text); font: inherit; font-weight: 500; }
+#notes { min-height: 1.3em; margin-top: 0.5rem; font: 600 1.6rem var(--serif); }
+
+/* Pulled out by their own padding, so the names line up with the headings. */
+#sections, .add-section { margin: 0 -0.75rem; }
+#sections li { display: flex; align-items: center; margin-bottom: 0.25rem; border-radius: 0.6rem; }
+#sections li:hover, .add-section:hover { background: var(--surface); }
+#sections li:has([aria-pressed='true']) { background: var(--selected); box-shadow: inset 2px 0 var(--gold); }
+.section { flex: 1; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 0.75rem; min-width: 0; min-height: 2.75rem; padding: 0.5rem 0.75rem; border: 0; border-radius: inherit; background: none; text-align: left; overflow-wrap: anywhere; }
+.section:last-child { padding-right: 3.5rem; } /* no remove button: keeps the bar numbers in one column */
+.add-section { display: flex; align-items: center; gap: 0.6rem; width: calc(100% + 1.5rem); min-height: 2.75rem; padding: 0.5rem 0.75rem; border: 0; border-radius: 0.6rem; background: none; color: var(--gold); text-align: left; }
+.section .muted::first-letter { text-transform: uppercase; }
+.section .muted { display: inline-block; }
+.remove { padding: 0.5rem 0.75rem; border: 0; border-radius: 0.5rem; background: none; color: var(--muted); }
+.remove:hover { color: var(--text); }
+#sections .remove { align-self: stretch; min-width: 2.75rem; }
+#section-form { display: grid; gap: 0.75rem; margin-top: 0.5rem; padding: 1rem; border: 1px solid var(--line); border-radius: 0.9rem; }
+#section-form input { width: 100%; margin-top: 0.3rem; padding: 0.5rem; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--surface); }
+.bars { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.bars .pill { margin: 0; padding: 0.6rem; }
+
+#list { max-height: 20rem; margin-top: 0.5rem; overflow-y: auto; }
+table { width: 100%; border-collapse: collapse; font-weight: 400; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+th { position: sticky; top: 0; background: var(--background); color: var(--muted); font-weight: 400; }
+th, td { padding: 0.25rem; text-align: right; }
+
+main { min-width: 0; padding: 1.25rem 1.9rem 1.9rem; overflow-y: auto; }
+#stage { display: flex; flex-direction: column; gap: 0.9rem; }
+.stage-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; }
+.stage-bar .pill { display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-width: 7rem; min-height: 2.75rem; padding: 0 1.25rem; }
+.stage-bar p { min-width: 0; overflow-wrap: anywhere; }
+.stage-bar p span { display: block; }
+#waiting { flex: 1; color: var(--gold); text-align: center; font: 600 1.25rem/1.1 var(--serif); } /* a big chord's two lines fit beside Play */
+#falling { flex: 1; width: 100%; min-height: 20rem; }
+
+/* The side padding leaves room for the crop handles at the very start and end. */
+#timeline { flex: none; height: 6rem; padding: 0 16px; border: 1px solid var(--line); border-radius: 0.9rem; background: var(--surface); cursor: pointer; touch-action: none; user-select: none; }
+#track { position: relative; height: 100%; clip-path: inset(0 -16px); }
+#track canvas { display: block; width: 100%; height: 100%; }
+/* The shadow dims everything outside the chosen bars. */
+#crop { position: absolute; inset-block: 0; box-shadow: 0 0 0 100vw rgb(10 9 8 / 0.65); pointer-events: none; }
+#crop i { display: none; position: absolute; inset-block: 0; width: 14px; background: linear-gradient(var(--background) 0 0) center / 2px 1.25rem no-repeat, var(--gold); cursor: ew-resize; pointer-events: auto; }
+#crop [data-edge='from'] { right: 100%; border-radius: 0.5rem 0 0 0.5rem; }
+#crop [data-edge='to'] { left: 100%; border-radius: 0 0.5rem 0.5rem 0; }
+.cropping #crop { outline: 2px solid var(--gold); outline-offset: -2px; }
+.cropping #crop i { display: block; }
+#playhead { position: absolute; inset-block: 0; width: 2px; margin-left: -1px; background: var(--text); pointer-events: none; }
+
+#library { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 1.5rem; margin-bottom: 1.5rem; }
+/* One square: the cover fills it, with the title and length along the bottom. */
+#library li { position: relative; display: flex; align-items: end; gap: 0.75rem; aspect-ratio: 1; padding: 0.9rem 1rem; border: 1px solid var(--line); border-radius: 0.9rem; overflow: hidden; }
+#library li:hover, #library li:focus-within { border-color: var(--gold); box-shadow: 0 0 2.5rem rgb(230 200 131 / 0.25); }
+.cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* The cover made for songs without one: a record. */
+div.cover { background: radial-gradient(circle at 50% 42%, var(--background) 0 4%, var(--gold) 4.5% 13%, transparent 13.5%), repeating-radial-gradient(circle at 50% 42%, rgb(0 0 0 / 0.28) 0 2px, transparent 2px 9px), linear-gradient(160deg, hsl(var(--hue) 35% 34%), hsl(var(--hue) 45% 12%)); }
+#library li::before { content: ''; position: absolute; inset: 50% 0 0; z-index: 1; background: linear-gradient(transparent, rgb(0 0 0 / 0.85)); } /* keeps the text readable on any photo */
+#library a, #library span { z-index: 2; font-size: 0.875rem; }
+#library a { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
+#library span { color: #ddd6c8; font-weight: 400; font-variant-numeric: tabular-nums; }
+#library a::after { content: ''; position: absolute; inset: 0; } /* the whole card opens the song */
+#library .remove { position: absolute; top: 0.6rem; right: 0.6rem; z-index: 3; padding: 0.35rem 0.8rem; border-radius: 99rem; background: rgb(10 9 8 / 0.75); color: var(--text); font-size: 0.8rem; }
+#library .remove:hover { background: var(--gold); color: var(--background); }
+
+#library #add { padding: 0; background: radial-gradient(circle at 50% 42%, var(--selected), var(--surface) 70%); }
+#library #add::before { content: none; }
+#add label { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; border-radius: inherit; font-size: 0.875rem; }
+#add label::before { content: ''; width: 3.75rem; height: 3.75rem; border-radius: 50%; background: linear-gradient(var(--background) 0 0) center / 1.3rem 2px no-repeat, linear-gradient(var(--background) 0 0) center / 2px 1.3rem no-repeat, var(--gold); transition: transform 0.15s; }
+#add:hover label::before { transform: scale(1.08); }
+
+#edit { width: min(24rem, calc(100vw - 2rem)); padding: 1.75rem; border: 1px solid var(--line); border-radius: 1.2rem; background: var(--surface); color: var(--text); }
+#edit::backdrop { background: rgb(0 0 0 / 0.7); }
+#edit form { display: grid; gap: 1rem; }
+#edit h2 { margin: 0; }
+#edit input { display: block; width: 100%; margin-top: 0.4rem; }
+#edit [name='title'] { padding: 0.6rem; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--background); }
+#edit .bars .pill { padding: 0.7rem; }
+
+#library-status:not(:empty) { margin-bottom: 1rem; }
