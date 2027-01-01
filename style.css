@@ -12,16 +12,19 @@
   --line: #2a2723;
   --text: #f3eee4;
   --muted: #aaa294;
-  /* Also in view.js, which draws the notes: gold is the right hand, blue the left. */
   --gold: #e6c883;
-  --blue: #6ea8ff;
+  /* The hands' colours, which the user can change: see showLook in main.js. */
+  --left: #6ea8ff;
+  --right: #e6c883;
   --serif: 'Cormorant Garamond', Georgia, serif;
 }
 
 * { box-sizing: border-box; }
 [hidden],
-[data-page='home'] [data-only='player'],
-[data-page='player'] [data-only='home'] { display: none !important; }
+[data-page='home'] [data-only]:not([data-only~='home']),
+[data-page='player'] [data-only]:not([data-only~='player']),
+[data-page='settings'] [data-only]:not([data-only~='settings']),
+[data-page='appearance'] [data-only]:not([data-only~='appearance']) { display: none !important; }
 /* Off screen, but still reachable by keyboard and screen readers. */
 .hidden { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; opacity: 0; overflow: hidden; }
 
@@ -38,37 +41,55 @@ button, label:has(input) { cursor: pointer; }
 
 header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; padding: 0.9rem 1.25rem; border-bottom: 1px solid var(--line); }
 .eyebrow { color: var(--gold); font-size: 0.75rem; letter-spacing: 0.2em; text-transform: uppercase; }
-.eyebrow a { display: inline-flex; align-items: center; gap: 0.4rem; text-decoration: none; }
-.eyebrow .icon { width: 1rem; height: 1rem; }
-.eyebrow a:hover { text-decoration: underline; }
 h1 { font: 500 2.4rem/1.15 var(--serif); overflow-wrap: anywhere; }
 [data-page='player'] h1 { font-size: 1.9rem; }
 h2 { margin-bottom: 1rem; font: 600 1.6rem/1.2 var(--serif); }
 
-#hands { display: flex; padding: 0.25rem; border: 1px solid var(--line); border-radius: 99rem; }
-#hands label { position: relative; display: flex; align-items: center; gap: 0.5rem; min-height: 2.25rem; padding: 0 0.9rem; border-radius: 99rem; color: var(--muted); white-space: nowrap; }
-#hands label:hover { color: var(--text); }
-#hands label:has(:checked) { background: var(--line); color: var(--text); }
-.dot { width: 0.65rem; height: 0.65rem; border-radius: 50%; background: var(--gold); }
-.dot.left { background: var(--blue); }
+.segments { display: flex; padding: 0.25rem; border: 1px solid var(--line); border-radius: 99rem; }
+.segments label { position: relative; display: flex; align-items: center; gap: 0.5rem; min-height: 2.25rem; padding: 0 0.9rem; border-radius: 99rem; color: var(--muted); white-space: nowrap; }
+.segments label:hover { color: var(--text); }
+.segments label:has(:checked) { background: var(--line); color: var(--text); }
+.dot { width: 0.65rem; height: 0.65rem; border-radius: 50%; background: var(--right); }
+.dot.left { background: var(--left); }
+#settings { max-width: 32rem; }
+#settings a { display: flex; align-items: center; gap: 1rem; padding: 1rem 1.25rem; border: 1px solid var(--line); border-radius: 0.9rem; text-decoration: none; }
+#settings a:hover { background: var(--surface); border-color: var(--gold); }
+#settings .icon { color: var(--gold); }
+#settings .muted { display: block; }
+#settings a::after { content: ''; width: 0.45rem; height: 0.45rem; margin-left: auto; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
+#appearance { display: flex; flex-wrap: wrap; align-items: start; gap: 2rem 3rem; }
+#look { flex: 0 1 20rem; }
+#look h2 { font-size: 1.35rem; }
+#look .segments label { flex: 1; justify-content: center; }
+#preview { flex: 1 1 26rem; min-width: 0; height: 26rem; }
+.color { display: flex; align-items: center; justify-content: space-between; min-height: 2.75rem; }
+.color input { width: 2.5rem; height: 1.75rem; padding: 0.15rem; border: 1px solid var(--muted); border-radius: 0.5rem; background: none; cursor: pointer; }
+.color:first-of-type { margin-top: 0.5rem; }
 
-.tools { display: flex; gap: 0.6rem; }
+.tools { display: flex; gap: 0.6rem; padding: 0.75rem 0 1.25rem; border-bottom: 1px solid var(--line); }
 .pill { position: relative; display: block; padding: 0.75rem 1.4rem; border: 1px solid var(--line); border-radius: 99rem; background: none; text-align: center; white-space: nowrap; }
-.pill:disabled { opacity: 0.5; cursor: wait; }
+.pill:disabled, .icon-button:disabled { opacity: 0.5; cursor: wait; }
 .pill.gold { background: var(--gold); border-color: var(--gold); color: var(--background); font-weight: 600; }
 
-[data-page='player'][data-sidebar='closed'] { grid-template-columns: 1fr; }
-[data-page='player'][data-sidebar='closed'] aside { display: none; }
+[data-page='settings'], [data-page='appearance'] { grid-template-columns: 1fr; }
+/* Closed: a narrow strip with only the button that opens it again. */
+[data-page='player'][data-sidebar='closed'] { grid-template-columns: auto 1fr; }
+[data-page='player'][data-sidebar='closed'] aside { overflow: visible; } /* so the button's tip isn't cut off */
+[data-page='player'][data-sidebar='closed'] :is(aside > details, .tools > :not(#sidebar-toggle)) { display: none; }
+[data-page='player'][data-sidebar='closed'] .tools { border: 0; }
 .heading { flex: 1 1 16rem; display: flex; align-items: center; gap: 1rem; min-width: 0; }
+.back { flex: none; display: flex; align-items: center; gap: 0.5rem; padding: 0.6rem 1.1rem 0.6rem 0.9rem; color: var(--gold); text-decoration: none; }
+.back:hover { border-color: var(--gold); background: var(--selected); }
+.back span { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; } /* it can be a song's name */
 
 .icon-button { position: relative; flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 1px solid var(--line); border-radius: 0.75rem; background: none; color: var(--muted); }
 .icon-button:hover { background: var(--surface); color: var(--text); }
-.icon-button:has(:checked), #sidebar-toggle[aria-expanded='true'] { color: var(--gold); }
+.icon-button:has(:checked) { color: var(--gold); }
 .icon-button:has(:checked) { background: var(--selected); border-color: var(--gold); }
 /* Off: a slash, with a gap cut beside it so it stands out from the icon. */
 .icon-button:has([type='checkbox']:not(:checked))::before { content: ''; position: absolute; width: 1.75px; height: 1.7rem; background: currentColor; box-shadow: 1.75px 0 var(--background); transform: rotate(-45deg); }
 .tip { position: absolute; top: calc(100% + 0.5rem); right: 0; z-index: 5; padding: 0.4rem 0.7rem; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--surface); color: var(--text); font-size: 0.8rem; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.12s; }
-.heading .tip { right: auto; left: 0; }
+.tools .tip { right: auto; left: 0; }
 .icon-button:hover .tip, .icon-button:focus-visible .tip, .icon-button:has(:focus-visible) .tip { opacity: 1; }
 .icon-button:has([type='checkbox']) .tip::after { content: ' · Off' / ''; }
 .icon-button:has([type='checkbox']:checked) .tip::after { content: ' · On' / ''; }

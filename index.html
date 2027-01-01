@@ -3,10 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
-    <title>Piano learning</title>
+    <title>Pianola</title>
+    <link rel="icon" href="/icon.svg" />
     <link rel="stylesheet" href="/style.css" />
   </head>
-  <!-- data-page is "home" or "player". Elements with data-only show on that page alone. -->
+  <!-- data-page is "home", "player", "settings" or "appearance". Elements with data-only show on those pages alone. -->
   <body data-page="home">
     <!-- The icons, shown with <use href="#i-name">. -->
     <svg hidden>
@@ -21,30 +22,37 @@
       <symbol id="i-piano" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M9 5v14M15 5v14M9 5v8M15 5v8" /><path d="M9 6v6M15 6v6" stroke-width="4" /></symbol>
       <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" /></symbol>
       <symbol id="i-speed" viewBox="0 0 24 24"><path d="M5 18a9 9 0 1 1 14 0M12 14l4-5" /></symbol>
+      <symbol id="i-metronome" viewBox="0 0 24 24"><path d="M9 3h6l4 18H5zM6.5 15h11M12 15l6-9" /></symbol>
+      <symbol id="i-restart" viewBox="0 0 24 24"><path d="M6 5v14" /><path d="M19 5v14L9 12z" fill="currentColor" /></symbol>
       <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M17 3l3 3-3 3M20 6H8a4 4 0 0 0-4 4v1M7 21l-3-3 3-3M4 18h12a4 4 0 0 0 4-4v-1" /></symbol>
       <symbol id="i-names" viewBox="0 0 24 24"><path d="M6 19l6-14 6 14M8.2 14h7.6" /></symbol>
+      <symbol id="i-look" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2.2-.6-1.5.3-2.8 2-2.8H18a3 3 0 0 0 3-3C21 7 17 3 12 3z" /><path d="M7.5 12h.01M10 7.5h.01M15 7.5h.01" stroke-width="2.5" /></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.8" /><circle cx="12" cy="12" r="6.6" /><path d="M12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M5.6 18.4l1.1-1.1M17.3 6.7l1.1-1.1" stroke-width="3" /></symbol>
       <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="16.5" cy="16" r="2.5" /></symbol>
       <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
     </svg>
     <header>
       <div class="heading">
-        <button id="sidebar-toggle" class="icon-button" data-only="player" type="button" aria-controls="sidebar" aria-expanded="true">
-          <svg class="icon" aria-hidden="true"><use href="#i-sidebar" /></svg><span class="tip">Sidebar</span>
-        </button>
+        <a class="pill back" data-only="player" href="#"><svg class="icon" aria-hidden="true"><use href="#i-back" /></svg><span>Library</span></a>
+        <a id="settings-back" class="pill back" data-only="settings appearance" href="#"><svg class="icon" aria-hidden="true"><use href="#i-back" /></svg><span></span></a>
         <div>
-          <p class="eyebrow" data-only="home">Piano learning</p>
-          <p class="eyebrow" data-only="player"><a href="#"><svg class="icon" aria-hidden="true"><use href="#i-back" /></svg> Library</a></p>
+          <p class="eyebrow" data-only="home">Pianola</p>
           <h1 id="title">Songs I'm learning</h1>
         </div>
       </div>
+      <a class="icon-button" data-only="home player" href="#settings"><svg class="icon" aria-hidden="true"><use href="#i-settings" /></svg><span class="tip">Settings</span></a>
+    </header>
+
+    <aside id="sidebar" data-only="home player">
       <div class="tools">
+        <button id="sidebar-toggle" class="icon-button" data-only="player" type="button" aria-controls="sidebar" aria-expanded="true">
+          <svg class="icon" aria-hidden="true"><use href="#i-sidebar" /></svg><span class="tip">Sidebar</span>
+        </button>
         <label class="icon-button" data-only="player"><input id="wait" class="hidden" type="checkbox" role="switch" /><svg class="icon" aria-hidden="true"><use href="#i-wait" /></svg><span class="tip">Wait mode</span></label>
         <label class="icon-button" data-only="player"><input id="song-audible" class="hidden" type="checkbox" role="switch" checked /><svg class="icon" aria-hidden="true"><use href="#i-music" /></svg><span class="tip">Song sound</span></label>
         <label class="icon-button"><input id="sound" class="hidden" type="checkbox" role="switch" /><svg class="icon" aria-hidden="true"><use href="#i-volume" /></svg><span class="tip">Laptop sound</span></label>
       </div>
-    </header>
 
-    <aside id="sidebar">
       <details data-only="player" open>
         <summary><h2><svg class="icon" aria-hidden="true"><use href="#i-sections" /></svg> Sections</h2></summary>
         <ul id="sections"></ul>
@@ -69,7 +77,12 @@
         <label class="slider"><span><svg class="icon" aria-hidden="true"><use href="#i-speed" /></svg> Speed <output id="speed-value"></output></span>
           <input id="speed" type="range" min="25" max="150" step="5" value="100" /></label>
         <label class="switch"><input id="repeat" class="hidden" type="checkbox" role="switch" /><svg class="icon" aria-hidden="true"><use href="#i-repeat" /></svg> Repeat section</label>
-        <label class="switch"><input id="names" class="hidden" type="checkbox" role="switch" /><svg class="icon" aria-hidden="true"><use href="#i-names" /></svg> Note names</label>
+        <label class="slider"><span><svg class="icon" aria-hidden="true"><use href="#i-metronome" /></svg> Count-in</span>
+          <select id="count-in">
+            <option value="0">None</option>
+            <option value="1">1 bar</option>
+            <option value="2">2 bars</option>
+          </select></label>
         <label class="slider"><span><svg class="icon" aria-hidden="true"><use href="#i-piano" /></svg> Instrument</span>
           <select id="song-sound">
             <option value="grand">Grand piano</option>
@@ -109,13 +122,38 @@
       </ul>
     </main>
 
+    <main data-only="settings">
+      <ul id="settings">
+        <li><a href="#settings/appearance"><svg class="icon" aria-hidden="true"><use href="#i-look" /></svg><span>Appearance <span class="muted">Note style, colours and names</span></span></a></li>
+      </ul>
+    </main>
+
+    <main id="appearance" data-only="appearance">
+      <section id="look">
+        <h2>Notes</h2>
+        <fieldset class="segments">
+          <legend class="hidden">Note style</legend>
+          <label><input class="hidden" type="radio" name="note-style" value="neon" checked /> Neon outline</label>
+          <label><input class="hidden" type="radio" name="note-style" value="filled" /> Filled</label>
+        </fieldset>
+        <label class="color">Left hand <input type="color" name="left" value="#6ea8ff" /></label>
+        <label class="color">Right hand <input type="color" name="right" value="#e6c883" /></label>
+        <label class="color">Your own playing <input type="color" name="free" value="#dde4f2" /></label>
+        <label class="switch"><input id="names" class="hidden" type="checkbox" role="switch" /><svg class="icon" aria-hidden="true"><use href="#i-names" /></svg> Names on falling notes</label>
+        <label class="switch"><input id="key-names" class="hidden" type="checkbox" role="switch" /><svg class="icon" aria-hidden="true"><use href="#i-piano" /></svg> Names on piano keys</label>
+        <button id="reset-colors" class="add-section" type="button">Reset colours</button>
+      </section>
+      <canvas id="preview" role="img" aria-label="Preview of the falling notes with these settings"></canvas>
+    </main>
+
     <main id="stage" data-only="player">
       <div class="stage-bar">
         <button id="play" class="pill gold" type="button"><svg class="icon" aria-hidden="true"><use href="#i-play" /></svg> <span>Play</span></button>
+        <button id="restart" class="icon-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-restart" /></svg><span class="tip">Restart</span></button>
         <p><span id="section-label"></span><span id="bar" class="muted"></span></p>
         <strong id="waiting" role="status"></strong>
         <!-- The dots say which colour each hand's notes have. -->
-        <fieldset id="hands">
+        <fieldset id="hands" class="segments">
           <legend class="hidden">Hand to practise</legend>
           <label><input class="hidden" type="radio" name="hand" value="left" /><i class="dot left"></i> Left hand</label>
           <label><input class="hidden" type="radio" name="hand" value="both" checked /> Both</label>

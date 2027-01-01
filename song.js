@@ -90,14 +90,38 @@ export const isExpected = (notes, key, now) =>
       note === key && now >= time - LEEWAY && now <= time + Math.max(duration, LEEWAY),
   );
 
+// Beats in a bar and the beat's unit, as in 3/4, at a tick of the song.
+function signatureAt(header, tick) {
+  const signature = header.timeSignatures.findLast(({ ticks }) => ticks <= tick)?.timeSignature;
+  return signature?.every((part) => part > 0) ? signature : [4, 4];
+}
+
 // When each bar starts, in seconds, plus the end of the last one: bar n runs from [n - 1] to [n].
-export function barStarts({ header, durationTicks }) {
-  const starts = [0];
-  let tick = 0;
+// Bars are counted from the music, as silence before it can put the file's own bars out of step.
+// Without notes, these are the file's own bars.
+export function barStarts({ header, durationTicks }, notes = []) {
+  const barLength = (tick) => {
+    const [beats, unit] = signatureAt(header, tick);
+    return (header.ppq * 4 * beats) / unit;
+  };
+  const slack = header.ppq / 10; // a played note is rarely exactly on its beat
+  // The file's bar line that a note is on, if any.
+  const fileLine = (note) => {
+    let line = 0;
+    while (line + barLength(line) <= note + slack) line += barLength(line);
+    return note - line <= slack ? line : undefined;
+  };
+  const tickOf = (note) => header.secondsToTicks(note?.time ?? 0);
+  const first = tickOf(notes[0]);
+  const left = tickOf(notes.find(({ hand }) => hand === 'left') ?? notes[0]);
+  // shortcut: when the right hand starts alone and the left joins within a bar, the left is taken to
+  // come in on the beat. If a song does otherwise, let the user move the first bar line.
+  const downbeat = left - first < barLength(first) ? left : first;
+  let tick = fileLine(first) ?? fileLine(downbeat) ?? downbeat;
+  const starts = first < tick - slack ? [header.ticksToSeconds(first)] : []; // a short bar for the notes leading in
+  starts.push(header.ticksToSeconds(tick));
   do {
-    const signature = header.timeSignatures.findLast(({ ticks }) => ticks <= tick)?.timeSignature;
-    const [beats, unit] = signature?.every((part) => part > 0) ? signature : [4, 4];
-    tick += (header.ppq * 4 * beats) / unit;
+    tick += barLength(tick + slack);
     starts.push(header.ticksToSeconds(tick));
   } while (tick < durationTicks);
   return starts;
@@ -118,8 +142,29 @@ export function moveEdge({ from, to }, edge, time, bars) {
 
 const EARLY_START = 0.03; // seconds: a note played just ahead of the bar line belongs to the new bar
 
-// The number of the first bar with a note. The timeline leaves out the empty bars before it.
-export const firstBarOf = (notes, bars) => barAt(bars, (notes[0]?.time ?? 0) + EARLY_START);
+// The same part of the song after its bar lines moved from `before` to `bars`.
+export function moveSection(section, before, bars) {
+  const whole = { from: 1, to: bars.length - 1 };
+  const { from } = moveEdge(whole, 'from', before[section.from - 1], bars);
+  return { ...section, ...moveEdge({ ...whole, from }, 'to', before[section.to], bars) };
+}
+
+// The clicks that count in the music at `time`, in the tempo it starts in: `count` full bars, plus the
+// beats up to the first note when it comes partway through a bar. strong marks the first beat of a bar.
+export function countIn(header, bars, time, count) {
+  if (!count) return [];
+  const tick = header.secondsToTicks(time + EARLY_START);
+  const [beats, unit] = signatureAt(header, tick);
+  const beat = header.ticksToSeconds(tick + (header.ppq * 4) / unit) - header.ticksToSeconds(tick);
+  const line = bars[barAt(bars, time + EARLY_START)]; // the next one, as the first bar can be short
+  // The last beat before the music. The 0.1 is for a note played slightly after its beat.
+  const last = Math.ceil((time - line) / beat - 0.1) - 1;
+  const start = -beats * (count + 1);
+  return Array.from({ length: last - start + 1 }, (_, i) => ({
+    time: line + (start + i) * beat,
+    strong: i % beats === 0,
+  }));
+}
 
 // The notes to practise between two times. hand is 'left', 'right' or 'both'.
 export const pickNotes = (notes, { start, end, hand }) =>

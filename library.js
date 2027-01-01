@@ -1,7 +1,9 @@
 // Songs saved in this browser: { id, name, seconds, data, sections, cover }. data is the MIDI file's
-// bytes. sections is [{ name, from, to }] in bar numbers, missing until the first one is made.
+// bytes. sections is [{ name, from, to, fromMusic }] in bar numbers, missing until the first one is made.
+// fromMusic is missing on older ones, whose bars count from the start of the file.
 // cover is the album cover image, null if none was found, missing until it has been looked up.
 const database = new Promise((resolve, reject) => {
+  // The app's old name: changing it would lose everyone's saved songs.
   const request = indexedDB.open('piano-learning', 1);
   request.onupgradeneeded = () =>
     request.result.createObjectStore('songs', { keyPath: 'id', autoIncrement: true });

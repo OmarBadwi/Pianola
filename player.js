@@ -2,8 +2,6 @@ import * as Tone from 'tone';
 import { loadPianoSamples } from './piano-samples.js';
 import { createWait } from './wait.js';
 
-const LEAD_IN = 2; // seconds before the first note, so it has time to fall
-
 const transport = Tone.getTransport();
 // Takes the edge off the recordings, for the soft piano.
 const softener = new Tone.Filter(900, 'lowpass').toDestination();
@@ -33,6 +31,14 @@ const SOUNDS = {
       options: { envelope: { release: 0.3 } },
     }).toDestination(),
 };
+// The beep of a metronome, higher on the first beat of a bar.
+const metronome = new Tone.Synth({
+  volume: -6,
+  oscillator: { type: 'sine' },
+  envelope: { attack: 0.003, decay: 0.1, sustain: 0, release: 0.02 },
+}).toDestination();
+const tick = (strong, at) => metronome.triggerAttackRelease(strong ? 'A6' : 'A5', 0.1, at);
+
 let makeInstrument = SOUNDS.synth;
 let instrument = makeInstrument();
 
@@ -60,18 +66,19 @@ export function setAudible(on) {
   if (!on) silence();
 }
 
-// What is being practised: these notes, from start to end, in seconds of the song.
-let part = { notes: [], start: 0, end: 0 };
+// What is being practised: these notes, from start to end, in seconds of the song. clicks is the
+// count-in, from countIn in song.js, and start is at the first of them.
+let part = { notes: [], clicks: [], start: 0, end: 0 };
 let speed = 1;
 let repeat = false;
 // Set in wait mode. It then keeps the song position instead of the transport, which plans sound
-// ahead and so cannot stop exactly on a note. The app stays silent: you are playing the song.
+// ahead and so cannot stop exactly on a note. Only the count-in sounds: you are playing the song.
 let wait = null;
 let waitPlaying = false;
 let notify = () => {};
 
 // Song time to transport time.
-const toTransport = (time) => (time - part.start + LEAD_IN) / speed;
+const toTransport = (time) => (time - part.start) / speed;
 
 // The transport makes a move slightly in the future, or not at all until the browser allows sound.
 // Until then songTime answers with this.
@@ -96,16 +103,19 @@ function schedule() {
       toTransport(time),
     );
   }
+  for (const { time, strong } of part.clicks) transport.schedule((at) => tick(strong, at), toTransport(time));
   transport.setLoopPoints(0, toTransport(part.end));
-  transport.schedule((at) => transport.stop(at), toTransport(part.end)); // not reached when looping
+  // Events are rounded down to a tick and the loop is not, so this can come just before the song repeats.
+  transport.schedule((at) => repeat || transport.stop(at), toTransport(part.end));
 }
 
-export function setPart(notes, start, end) {
+export function setPart(notes, clicks, start, end) {
   transport.stop();
   silence();
-  part = { notes, start, end };
+  // A moment early, so nothing is at the transport's 0: it plays what is there again when it stops.
+  part = { notes, clicks, start: start - 0.05, end };
   schedule();
-  if (!wait) moveTransport(start - LEAD_IN);
+  if (!wait) moveTransport(part.start);
   if (wait) restartWait();
 }
 
@@ -121,7 +131,7 @@ export function setSpeed(value) {
 // Moves to a time in the part, and keeps playing if it was.
 export function seek(time) {
   // Just short of the end, so the song still ends there instead of running past it.
-  const target = Math.min(Math.max(time, part.start - LEAD_IN), part.end - 0.05);
+  const target = Math.min(Math.max(time, part.start), part.end - 0.05);
   if (wait) {
     wait = createWait(part.notes, target);
     return;
@@ -135,7 +145,7 @@ export function setRepeat(on) {
   transport.loop = on;
 }
 
-const waitFromStart = () => createWait(part.notes, part.start - LEAD_IN);
+const waitFromStart = () => createWait(part.notes, part.start);
 
 function restartWait() {
   wait = waitFromStart();
@@ -160,7 +170,10 @@ export function setWaitMode(on) {
 export const isPlaying = () => (wait ? waitPlaying : transport.state === 'started');
 
 export async function togglePlay() {
-  if (wait) return setWaitPlaying(!waitPlaying);
+  if (wait) {
+    Tone.start(); // for the count-in
+    return setWaitPlaying(!waitPlaying);
+  }
   if (transport.state === 'started') {
     transport.pause();
     silence();
@@ -179,7 +192,10 @@ export function onPlayingChange(callback) {
 // Moves the song on in wait mode, and returns the keys it is stopped for.
 export function advance(seconds) {
   if (!wait || !waitPlaying) return [];
+  const before = wait.time;
   wait.advance(seconds * speed);
+  const click = part.clicks.find(({ time }) => time >= before && time < wait.time);
+  if (click) tick(click.strong);
   if (wait.time >= part.end) {
     if (repeat) wait = waitFromStart();
     else restartWait();
@@ -195,11 +211,11 @@ export function releaseKey(note) {
   wait?.release(note);
 }
 
-// Song position in seconds, before the part's start during the lead-in. Uses the time being heard
+// Song position in seconds, before the first note during the count-in. Uses the time being heard
 // now: transport.seconds runs ahead of the sound by Tone's scheduling buffer.
 export function songTime() {
   if (wait) return wait.time;
   const at = Tone.immediate();
   if (at < moved.at) return moved.time;
-  return transport.getSecondsAtTime(at) * speed + part.start - LEAD_IN;
+  return transport.getSecondsAtTime(at) * speed + part.start;
 }

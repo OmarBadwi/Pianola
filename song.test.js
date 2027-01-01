@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import midiPkg from '@tonejs/midi';
-import { barAt, barStarts, firstBarOf, isExpected, listNotes, moveEdge, pickNotes } from './song.js';
+import { barAt, barStarts, countIn, isExpected, listNotes, moveEdge, moveSection, pickNotes } from './song.js';
 
 test('merges tracks in time order, follows tempo changes, skips drums and notes off the keyboard, lengthens empty notes', () => {
   const song = new midiPkg.Midi();
@@ -98,9 +98,35 @@ test('leaves out tracks that double another one, but keeps both hands', () => {
   assert.deepEqual(found, [[36, 0.5], [48, 0.5], [72, 0.5], [43, 1.5], [74, 1.5], [76, 2.5]]);
 });
 
-test('finds the first bar with a note', () => {
-  const first = (...times) => firstBarOf(times.map((time) => ({ time })), [0, 2, 4, 6]);
-  assert.deepEqual([first(0, 2), first(4, 5), first(3, 4), first(3.98, 5), first()], [1, 3, 2, 3, 1]);
+test('counts in on the beats before the music', () => {
+  const { header } = new midiPkg.Midi();
+  header.timeSignatures = [{ ticks: 0, timeSignature: [4, 4] }, { ticks: header.ppq * 8, timeSignature: [3, 4] }];
+  const bars = [0, 2, 4, 5.5, 7]; // at 120 beats a minute
+  // Each click's time, with a ! on the first beat of a bar.
+  const clicks = (time, count) =>
+    countIn(header, bars, time, count).map((click) => click.time.toFixed(1) + (click.strong ? '!' : '')).join(' ');
+  assert.equal(clicks(2, 1), '0.0! 0.5 1.0 1.5');
+  assert.equal(clicks(2.02, 1), '0.0! 0.5 1.0 1.5'); // played slightly late
+  assert.equal(clicks(1.98, 1), '0.0! 0.5 1.0 1.5'); // and slightly early
+  assert.equal(clicks(2.75, 1), '0.0! 0.5 1.0 1.5 2.0! 2.5'); // partway through a bar
+  assert.equal(clicks(4, 2), '1.0! 1.5 2.0 2.5! 3.0 3.5'); // in 3/4 from here
+  assert.equal(clicks(0, 1), '-2.0! -1.5 -1.0 -0.5');
+  assert.equal(clicks(2, 0), '');
+});
+
+test('counts bars from the music, not from the silence before it', () => {
+  const song = new midiPkg.Midi(); // at 120 beats a minute, so a bar is 2 seconds
+  song.addTrack().addNote({ midi: 60, time: 9, duration: 1 });
+  const from = (...notes) => barStarts(song, notes.map(([time, hand]) => ({ time, hand }))).slice(0, 3);
+  assert.deepEqual(from([3.3, 'left']).map((time) => Math.round(time * 10) / 10), [3.3, 5.3, 7.3]);
+  assert.deepEqual(from([4.02, 'right'], [4.5, 'left']), [4, 6, 8]); // on the file's own bar line
+  assert.deepEqual(from([3.25, 'right'], [4, 'left']), [3.25, 4, 6]); // leads in to the first bar
+  assert.deepEqual(from([3.25, 'right'], [7, 'left']), [3.25, 5.25, 7.25]);
+});
+
+test('keeps a section in place when the bar lines move', () => {
+  const moved = moveSection({ name: 'Verse', from: 2, to: 3 }, [0, 2, 4, 6, 8], [1.5, 3.5, 5.5, 7.5]);
+  assert.deepEqual(moved, { name: 'Verse', from: 1, to: 2 });
 });
 
 test('finds the bar at a time, and crops to whole bars', () => {

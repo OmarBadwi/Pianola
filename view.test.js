@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { KEYS, fadeGlow, isSounding, keyRange, noteSpan } from './view.js';
+import { HANDS, KEYS, fadeGlow, inkOn, isSounding, keyRange, noteSpan, setHandColor } from './view.js';
 
 test('lays out 88 keys with black keys between the right white keys', () => {
   assert.equal(KEYS.size, 88);
@@ -36,4 +36,12 @@ test('a glow fades in and out gradually, at the same pace at any frame rate', ()
   assert.ok(falling > 0.5 && falling < 1);
   assert.ok(Math.abs(fadeGlow(fadeGlow(1, false, 0.01), false, 0.01) - fadeGlow(1, false, 0.02)) < 1e-9);
   assert.ok(fadeGlow(1, false, 1) < 0.01);
+});
+
+test('a hand takes the chosen colour, with text that can be read on it', () => {
+  setHandColor('left', '#ffee00');
+  assert.equal(HANDS.left, '255, 238, 0');
+  const onBright = inkOn('left');
+  setHandColor('left', '#200060');
+  assert.notEqual(inkOn('left'), onBright);
 });

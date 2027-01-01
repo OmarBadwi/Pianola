@@ -20,18 +20,18 @@ import {
   songTime,
   togglePlay,
 } from './player.js';
-import { barAt, barStarts, firstBarOf, isExpected, listNotes, moveEdge, pickNotes } from './song.js';
+import { barAt, barStarts, countIn, isExpected, listNotes, moveEdge, moveSection, pickNotes } from './song.js';
 import { drawTimeline } from './timeline.js';
-import { draw, keyRange } from './view.js';
+import { draw, keyRange, setHandColor } from './view.js';
 
 const statusEl = document.querySelector('#status');
 const notesEl = document.querySelector('#notes');
 const held = new Map(); // key held down -> 'right', 'wrong', or 'free' when no song is playing
 let playing = false;
 let saved = null; // the open song, as in library.js
+let header = null; // its tempos and time signatures
 let notes = []; // all its notes
 let bars = []; // when its bars start
-let firstBar = 1; // the first one with a note, where the timeline starts
 let section = null; // the one chosen from saved.sections, null for the whole song
 let song = []; // the notes being practised
 let range = keyRange([]);
@@ -86,20 +86,48 @@ const cropEl = $('#crop');
 const playheadEl = $('#playhead');
 const barEl = $('#bar');
 const playEl = $('#play');
+const restartEl = $('#restart');
 const waitEl = $('#wait');
 const waitingEl = $('#waiting');
 const namesEl = $('#names');
+const keyNamesEl = $('#key-names');
 const speedEl = $('#speed');
 const repeatEl = $('#repeat');
 const handsEl = $('#hands');
+const countInEl = $('#count-in');
 const audibleEl = $('#song-audible');
 const songSoundEl = $('#song-sound');
 const songSoundStatusEl = $('#song-sound-status');
 
 playEl.addEventListener('click', togglePlay);
+// Plays from the start of the chosen section, or of the song, with the count-in.
+restartEl.addEventListener('click', () => {
+  seek(-Infinity);
+  if (!isPlaying()) togglePlay();
+});
+// Space plays or pauses, and Enter goes to the beginning. A control reached with Tab, or in a form,
+// keeps these keys for itself. One that was only clicked does not. (:focus-visible cannot tell: it
+// starts to match a clicked control at the first key press.)
+let tabbed = false;
+document.addEventListener('pointerdown', () => (tabbed = false));
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Tab') tabbed = true;
+  if (event.key !== ' ' && event.key !== 'Enter') return;
+  if (document.body.dataset.page !== 'player' || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.target.closest('form') || (tabbed && event.target.matches('a, button, input, select, summary'))) return;
+  event.preventDefault();
+  if (event.repeat || playEl.disabled) return;
+  if (event.key === ' ') togglePlay();
+  else seek(-Infinity);
+});
 waitEl.addEventListener('change', () => setWaitMode(waitEl.checked));
 repeatEl.addEventListener('change', () => setRepeat(repeatEl.checked));
 handsEl.addEventListener('change', practise);
+countInEl.value = localStorage.getItem('countIn') ?? '1';
+countInEl.addEventListener('change', () => {
+  localStorage.setItem('countIn', countInEl.value);
+  practise();
+});
 const showSpeed = () => ($('#speed-value').textContent = `${speedEl.value}%`);
 speedEl.addEventListener('input', showSpeed);
 speedEl.addEventListener('change', () => setSpeed(speedEl.value / 100));
@@ -111,7 +139,7 @@ onPlayingChange((now) => {
 
 async function applySongSound() {
   const sound = songSoundEl.value;
-  playEl.disabled = true; // so the song does not start with the previous sound
+  playEl.disabled = restartEl.disabled = true; // so the song does not start with the previous sound
   songSoundStatusEl.textContent = 'Loading the sound…';
   let message = '';
   try {
@@ -122,7 +150,7 @@ async function applySongSound() {
     await setSound(songSoundEl.value);
   }
   songSoundStatusEl.textContent = message;
-  playEl.disabled = false;
+  playEl.disabled = restartEl.disabled = false;
 }
 songSoundEl.value = localStorage.getItem('songSound') ?? 'grand';
 songSoundEl.addEventListener('change', () => {
@@ -144,6 +172,10 @@ setRepeat(repeatEl.checked);
 setSpeed(speedEl.value / 100);
 showSpeed();
 
+keyNamesEl.checked = localStorage.getItem('keyNames') === 'on';
+keyNamesEl.addEventListener('change', () =>
+  localStorage.setItem('keyNames', keyNamesEl.checked ? 'on' : 'off'),
+);
 namesEl.checked = localStorage.getItem('noteNames') !== 'off';
 namesEl.addEventListener('change', () =>
   localStorage.setItem('noteNames', namesEl.checked ? 'on' : 'off'),
@@ -161,6 +193,47 @@ sidebarToggleEl.addEventListener('click', () => {
   showSidebar(open);
 });
 
+const lookEl = $('#look');
+const colorEls = [...lookEl.querySelectorAll('[type=color]')]; // named after their hands
+function showLook() {
+  for (const { name, value } of colorEls) {
+    setHandColor(name, value);
+    document.documentElement.style.setProperty(`--${name}`, value);
+  }
+  drawTimeline(trackEl.querySelector('canvas'), notes, bars);
+}
+for (const input of colorEls) {
+  input.value = localStorage.getItem(`color-${input.name}`) ?? input.defaultValue;
+  input.addEventListener('input', () => {
+    localStorage.setItem(`color-${input.name}`, input.value);
+    showLook();
+  });
+}
+$('#reset-colors').addEventListener('click', () => {
+  for (const input of colorEls) {
+    input.value = input.defaultValue;
+    localStorage.removeItem(`color-${input.name}`);
+  }
+  showLook();
+});
+const filledEl = lookEl.querySelector('[value=filled]');
+lookEl.querySelector(`[value=${localStorage.getItem('noteStyle') === 'filled' ? 'filled' : 'neon'}]`).checked = true;
+lookEl.addEventListener('change', () => localStorage.setItem('noteStyle', filledEl.checked ? 'filled' : 'neon'));
+showLook();
+
+// A few notes that repeat for ever on the appearance page. Three rounds, so there are always more above.
+const previewEl = $('#preview');
+const ROUND = 4; // seconds
+const PREVIEW = [0, 1, 2].flatMap((round) =>
+  [
+    [48, 0, 1.8, 'left'], [67, 0, 0.4, 'right'], [72, 0.5, 0.4, 'right'], [70, 1, 0.9, 'right'],
+    [54, 2, 1.8, 'left'], [69, 2, 0.4, 'right'], [76, 2.5, 0.4, 'right'], [73, 3, 0.9, 'right'],
+  ].map(([note, time, duration, hand]) => ({ note, time: time + round * ROUND, duration, hand })),
+);
+const PREVIEW_RANGE = keyRange(PREVIEW.map(({ note }) => note));
+const previewTime = () =>
+  matchMedia('(prefers-reduced-motion: reduce)').matches ? ROUND - 1 : ROUND + ((performance.now() / 1000) % ROUND);
+
 let lastFrame = 0;
 function frame(now) {
   // Capped, so the song does not jump ahead after this tab was in the background.
@@ -168,15 +241,14 @@ function frame(now) {
   lastFrame = now;
   const message = waitingFor.length ? `Play ${names(waitingFor)}` : '';
   if (waitingEl.textContent !== message) waitingEl.textContent = message;
-  if (saved) {
-    draw(canvas, {
-      notes: song,
-      now: songTime(),
-      range,
-      waitingFor,
-      held,
-      showNames: namesEl.checked,
-    });
+  const look = { waitingFor, held, showNames: namesEl.checked, showKeyNames: keyNamesEl.checked, filled: filledEl.checked };
+  if (document.body.dataset.page === 'appearance') {
+    const now = previewTime();
+    // Shows a key played without a song too, when you are not playing one yourself.
+    const shown = !held.size && now % ROUND > 1 && now % ROUND < 3.3 ? new Map([[60, 'free']]) : held;
+    draw(previewEl, { ...look, held: shown, notes: PREVIEW, now, range: PREVIEW_RANGE });
+  } else if (saved) {
+    draw(canvas, { ...look, notes: song, now: songTime(), range });
     showPosition();
   }
   requestAnimationFrame(frame);
@@ -184,22 +256,18 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 const percent = (time) => {
-  const start = bars[firstBar - 1];
+  const start = bars[0];
   return `${Math.min(Math.max((time - start) / (bars.at(-1) - start), 0), 1) * 100}%`;
 };
-
-// The bar playing now, never one of the empty bars before the first note.
-const currentBar = () => Math.max(barAt(bars, songTime()), firstBar);
 
 function showPosition() {
   const time = songTime();
   playheadEl.style.left = percent(time);
-  const bar = currentBar();
+  const bar = barAt(bars, time);
   const text = `Bar ${bar} of ${bars.length - 1}`;
   if (barEl.textContent === text) return;
   barEl.textContent = text;
   timelineEl.ariaValueNow = bar;
-  timelineEl.ariaValueMin = firstBar;
   timelineEl.ariaValueMax = bars.length - 1;
   timelineEl.ariaValueText = text;
 }
@@ -207,7 +275,7 @@ function showPosition() {
 // The bars lit on the timeline: the ones being cropped while making a section, else the chosen section.
 function showCrop() {
   const cropping = !sectionForm.hidden;
-  const { from, to } = cropping ? readCrop() : (section ?? { from: firstBar, to: bars.length - 1 });
+  const { from, to } = cropping ? readCrop() : (section ?? { from: 1, to: bars.length - 1 });
   timelineEl.classList.toggle('cropping', cropping);
   if (!(from >= 1 && from <= to && to < bars.length)) return; // half-typed numbers
   cropEl.style.left = percent(bars[from - 1]);
@@ -220,13 +288,13 @@ function goTo(time) {
   seek(time);
 }
 
-new ResizeObserver(() => drawTimeline(trackEl.querySelector('canvas'), notes, bars, firstBar)).observe(trackEl);
+new ResizeObserver(() => drawTimeline(trackEl.querySelector('canvas'), notes, bars)).observe(trackEl);
 
 timelineEl.addEventListener('pointerdown', (event) => {
   if (event.button !== 0) return;
   const { edge } = event.target.dataset;
   const { left, width } = trackEl.getBoundingClientRect();
-  const start = bars[firstBar - 1];
+  const start = bars[0];
   const timeAt = (x) => start + Math.min(Math.max((x - left) / width, 0), 1) * (bars.at(-1) - start);
   // Handles sit beside their bar line, so keep that distance while dragging.
   const crop = cropEl.getBoundingClientRect();
@@ -253,14 +321,14 @@ timelineEl.addEventListener('pointerdown', (event) => {
   if (!edge) goTo(timeAt(event.clientX));
 });
 timelineEl.addEventListener('keydown', (event) => {
-  const bar = currentBar();
+  const bar = barAt(bars, songTime());
   const last = bars.length - 1;
   const target = {
-    ArrowLeft: bar - 1, ArrowDown: bar - 1, ArrowRight: bar + 1, ArrowUp: bar + 1, Home: firstBar, End: last,
+    ArrowLeft: bar - 1, ArrowDown: bar - 1, ArrowRight: bar + 1, ArrowUp: bar + 1, Home: 1, End: last,
   }[event.key];
   if (target === undefined) return;
   event.preventDefault();
-  goTo(bars[Math.min(Math.max(target, firstBar), last) - 1]);
+  goTo(bars[Math.min(Math.max(target, 1), last) - 1]);
 });
 
 // Scrolling the falling notes moves the song: pulling them down brings the next ones.
@@ -286,13 +354,17 @@ function makeButton(text, label, onClick) {
 
 const barsText = ({ from, to }) => (from === to ? `bar ${from}` : `bars ${from}–${to}`);
 
-// Starts the chosen section from its first bar, or the whole song from the chosen hand's first note.
+// Starts the chosen section from its first bar, or the whole song from the chosen hand's first note,
+// after the count-in.
 function practise() {
   const start = section ? bars[section.from - 1] : 0;
   const end = section ? bars[section.to] : Math.max(0, ...notes.map(endOf)) + 0.5;
   const hand = handsEl.querySelector(':checked').value;
   song = pickNotes(notes, { start, end, hand });
-  setPart(song, section ? start : (song[0]?.time ?? 0), end);
+  const first = song[0]?.time ?? start;
+  const from = section ? Math.min(start, first) : first; // a note can be slightly ahead of its bar
+  const clicks = saved ? countIn(header, bars, from, Number(countInEl.value)) : [];
+  setPart(song, clicks, clicks[0]?.time ?? from, end);
 }
 
 const endOf = ({ time, duration }) => time + duration;
@@ -322,7 +394,7 @@ function sectionRow(item, name, range) {
 }
 
 function showSections() {
-  const whole = { from: firstBar, to: bars.length - 1 };
+  const whole = { from: 1, to: bars.length - 1 };
   sectionsEl.replaceChildren(
     sectionRow(null, 'Whole song', whole),
     ...(saved.sections ?? []).map((item) => sectionRow(item, item.name, item)),
@@ -375,7 +447,6 @@ function writeCrop(crop) {
 newSectionEl.addEventListener('click', () => {
   sectionForm.reset();
   const { name, from, to } = sectionForm.elements;
-  from.min = firstBar;
   from.max = to.max = bars.length - 1;
   const time = songTime();
   if (section) {
@@ -383,7 +454,7 @@ newSectionEl.addEventListener('click', () => {
     seek(time);
   }
   // Starts from where the song is now, eight bars long.
-  const start = Math.max(barAt(bars, time), firstBar);
+  const start = barAt(bars, time);
   writeCrop({ from: start, to: Math.min(start + 7, bars.length - 1) });
   showSectionForm(true);
   name.focus();
@@ -399,7 +470,7 @@ sectionForm.addEventListener('input', () => {
 sectionForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   const { name, from, to } = sectionForm.elements;
-  const added = { name: name.value.trim() || 'Section', from: Number(from.value), to: Number(to.value) };
+  const added = { name: name.value.trim() || 'Section', from: Number(from.value), to: Number(to.value), fromMusic: true };
   const sections = [...(saved.sections ?? []), added].sort((a, b) => a.from - b.from || a.to - b.to);
   if (!(await saveSections(sections))) return;
   showSectionForm(false);
@@ -514,13 +585,17 @@ async function showLibrary() {
 function showSong() {
   const midi = new Midi(saved.data);
   notes = listNotes(midi);
-  bars = barStarts(midi);
-  firstBar = firstBarOf(notes, bars);
+  header = midi.header;
+  bars = barStarts(midi, notes);
+  // Older sections, without fromMusic, are in the file's own bars.
+  saved.sections = saved.sections?.map((item) =>
+    item.fromMusic ? item : { ...moveSection(item, barStarts(midi), bars), fromMusic: true },
+  );
   range = keyRange(notes.map(({ note }) => note));
   showSectionForm(false);
   sectionStatusEl.textContent = '';
   showSections();
-  drawTimeline(trackEl.querySelector('canvas'), notes, bars, firstBar);
+  drawTimeline(trackEl.querySelector('canvas'), notes, bars);
   listEl.scrollTop = 0;
   listEl.querySelector('tbody').replaceChildren(
     ...notes.map(({ note, time, duration, hand }) => {
@@ -533,9 +608,24 @@ function showSong() {
   );
 }
 
-// The address says what to show: #3 is the saved song with id 3, anything else is the library.
+// The address says what to show: #3 is the saved song with id 3, #settings and the pages under it the settings, anything else the library.
+function showPageNamed(page, title) {
+  $('#title').textContent = title ?? "Songs I'm learning";
+  document.title = title ? `${title} · Pianola` : 'Pianola';
+  document.body.dataset.page = page;
+}
+
 async function showPage() {
   const { hash } = location;
+  if (hash === '#settings' || hash === '#settings/appearance') {
+    if (isPlaying()) togglePlay();
+    const inside = hash !== '#settings';
+    // The song stays open behind these pages, so going back continues where it was.
+    $('#settings-back').href = inside ? '#settings' : saved ? `#${saved.id}` : '#';
+    $('#settings-back span').textContent = inside ? 'Settings' : (saved?.name ?? 'Library');
+    return inside ? showPageNamed('appearance', 'Appearance') : showPageNamed('settings', 'Settings');
+  }
+  if (saved && hash === `#${saved.id}`) return showPageNamed('player', saved.name);
   let found = null;
   try {
     found = await getSong(Number(hash.slice(1)) || 0);
@@ -549,9 +639,7 @@ async function showPage() {
   notes = [];
   if (saved) showSong();
   practise();
-  $('#title').textContent = saved?.name ?? "Songs I'm learning";
-  document.title = saved ? `${saved.name} · Piano learning` : 'Piano learning';
-  document.body.dataset.page = saved ? 'player' : 'home';
+  showPageNamed(saved ? 'player' : 'home', saved?.name);
 }
 window.addEventListener('hashchange', showPage);
 showPage();
